@@ -121,7 +121,7 @@ defaults:
       mode: linear                # linear | custom
       knots: []                   # for custom: [[elapsed_pct, progress_pct], ...]
     jitter:
-      std_m: 2.0                  # small: 1–5 m keeps you well inside 50 m buffer
+      std_m: 2.0                  # small: 1–5 m keeps us well inside 50 m buffer
       corr_seconds: 3.0           # temporal smoothness
       seed: null                  # set int for reproducibility
 
@@ -173,9 +173,9 @@ pattern_route_sets:
 
 # ────────────────────────────────────────────────────────────
 # Route registry (single consolidated block)
-#   - For each route variant, point csv_path at your tiny lat/lon CSV
-#   - buffer_m is your on-route tolerance for confidence checks
-#   - *_base entries are optional helpers if you want origin/destination hints
+#   - For each route variant, point csv_path at the tiny lat/lon CSV
+#   - buffer_m is our on-route tolerance for confidence checks
+#   - *_base entries are optional helpers if we want origin/destination hints
 # ────────────────────────────────────────────────────────────
 routes:
   # Pattern 1 (07:00–08:00) — morning school run
@@ -217,7 +217,7 @@ routes:
     polyline: []
     buffer_m: 50
 
-  # Pattern 4–6 (unknowns) — keep commented unless you enable them in pattern_route_sets
+  # Pattern 4–6 (unknowns) — keep commented unless we enable them in pattern_route_sets
   # unknown_morning_work_commute_A:
   #   csv_path: "s00_utils/routes/unknown/morning_home2work_commute_1.csv"
   #   buffer_m: 50

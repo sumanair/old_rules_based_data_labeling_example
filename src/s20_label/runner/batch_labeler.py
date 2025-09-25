@@ -41,7 +41,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Iterable, List, Tuple
 
-# --- Defaults for your repo layout ---
+# --- Defaults for our repo layout ---
 DEFAULT_OUT_ROOT = Path("outcomes/data/o20_labeled")
 DEFAULT_DEBUG_ROOT = Path("debug/d20_labeling")
 DEFAULT_MODULE = "data_prep.labeling.labeler_pipeline"  # can be overridden

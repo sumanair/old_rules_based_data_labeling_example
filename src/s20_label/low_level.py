@@ -30,7 +30,7 @@ occupancy detection from doors & belts:
 - For each seatbelt: remember if it was ever engaged, and specifically engaged
   *after* we observed that seat’s door close.
 
-This enables your spec:
+This enables our spec:
 
 - **Driver detection** = driver_id present **AND** driver door observed open→close
   during the trip.
@@ -59,7 +59,7 @@ Belts / Seats:
     second_row_rear_passenger (alias: rear_passenger),
     third_row_rear_driver, third_row_rear_passenger
 
-You can call helpers from YAML; e.g., in `low.yaml`:
+We can call helpers from YAML; e.g., in `low.yaml`:
     low__primary_driver_detected:
       condition: _driver_present_by_spec(record, context)
 
@@ -224,7 +224,7 @@ def _update_hysteresis_from_record(record: dict, context: Dict[str, Any]) -> Non
         logical = _DOOR_ALIASES.get(raw_key)
         if not logical:
             continue
-        is_open = bool(raw_val)  # True means "open" per your samples
+        is_open = bool(raw_val)  # True means "open" per our samples from frontend
         st = doors_state.get(logical, {"last": None, "seen_open": False, "seen_close_after_open": False})
         last = st["last"]
 

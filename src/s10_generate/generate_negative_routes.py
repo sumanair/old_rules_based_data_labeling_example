@@ -120,7 +120,7 @@ def main():
                     "--per-dow", str(args.per_dow),
                     "--runs", "1",
                     # If the generator supports injecting a route polyline,
-                    # you could pass a flag here like: "--route_csv", str(route)
+                    # We could pass a flag here like: "--route_csv", str(route)
                     # Otherwise this script just generates with the template
                     # and tags the output for negative analysis.
                 ]

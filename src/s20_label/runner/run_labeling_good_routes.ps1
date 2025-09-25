@@ -218,7 +218,7 @@ foreach ($p in $Patterns) {
 }
 
 if (-not $work) {
-  Write-Warning "No work items discovered. Check your input folders or the map."
+  Write-Warning "No work items discovered. Check the input folders or the map."
   exit 0
 }
 

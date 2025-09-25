@@ -26,11 +26,11 @@ Usage
         "route_match_every_n":      4,
         "track_points_maxlen":      180,
         "gps_min_step_m":           12.0,
-        # "allow_route_intent_fallback": True,  # only if you want permissive behavior
+        # "allow_route_intent_fallback": True,  # only if we want permissive behavior
     })
 
     for rec in stream_records:
-        low = compute_low_flags(rec)  # your low-level
+        low = compute_low_flags(rec)  #  low-level
         mid = apply_mid_level_rules(rec, low, ctx, debug=False)
         if mid.get("mid__route_progress_complete") or mid.get("mid__journey_stopped"):
             ctx = DEFAULT_CONTEXT.copy()
@@ -89,7 +89,7 @@ FAST_DEFAULTS = {
     "track_points_maxlen":      180,
     "gps_min_step_m":           12.0,
 
-    # Keep False unless you explicitly want permissive behavior
+    # Keep False unless we explicitly want permissive behavior
     "allow_route_intent_fallback": False,
 }
 

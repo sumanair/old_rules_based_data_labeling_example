@@ -23,7 +23,7 @@ pattern__evening_work_commute_solo: 0.63
 
 # ─────────────────────────────────────────────────────────────
 # Optional knobs (currently ignored by the scorer, but useful
-# if you add margin-based warnings in your pipeline)
+# if we add margin-based warnings in our pipeline)
 # ─────────────────────────────────────────────────────────────
 # min_margin_for_warning: 0.10  # winner score - runner-up score < margin ⇒ flag as "ambiguous"
 # floor_for_reporting: 0.30     # hide patterns below this score in debug reports

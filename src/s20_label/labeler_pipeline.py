@@ -304,7 +304,7 @@ def label_trip(
         win_counts[winner_name] += 1
 
         # NOTE: we DO NOT reset ctx here — mid_level keeps history across tiny windows.
-        # If you want auto-reset, detect trip end with mid flags and reset outside this loop.
+        # If we want auto-reset, detect trip end with mid flags and reset outside this loop.
 
     if dbg_f is not None:
         dbg_f.close()

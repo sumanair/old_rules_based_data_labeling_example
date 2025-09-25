@@ -5,7 +5,7 @@ Usage example:
 
 Notes:
 - This only *tags* the run with a device in metadata; the generator itself is CPU-bound.
-- Assumes your repo layout has: src/s10_generate/templates/*.yaml
+- Assumes our repo layout has: src/s10_generate/templates/*.yaml
 #>
 
 param(
@@ -25,7 +25,7 @@ param(
   # Base output directory; the generator will create subfolders per pattern + format.
   [string]$OutDir = "outcomes/data/o10_generated",
 
-  # Where your scenario YAMLs live.
+  # Where the scenario YAMLs live.
   [string]$ScenarioDir = "src/s10_generate/templates"
 )
 

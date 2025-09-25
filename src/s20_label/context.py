@@ -14,7 +14,7 @@ _CONTEXT_YAML = SRC_DIR / "s20_label" / "yaml" / "context.yaml"
 
 # Conservative defaults that work for tests if YAML isn't present.
 _FALLBACK: Dict[str, Any] = {
-    "motion_threshold": 1.0,           # mph or kmh depending on your generator
+    "motion_threshold": 1.0,           # mph or kmh depending on the generator
     "window_defaults_ms": 30000,
     "commute_windows": {
         "morning": {"start": "06:30", "end": "09:30"},

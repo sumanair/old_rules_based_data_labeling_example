@@ -16,7 +16,7 @@ MODULE    ?= data_prep.labeling.labeler_pipeline
 WINDOW_MS ?= 3000
 IN_ROOT   ?= outcomes/data/o10_generated
 
-# Default patterns — edit to suit your repo
+# Default patterns — edit to suit the repo as definitions evolve
 PATTERNS ?= morning_school_run afternoon_school_pickup evening_work_commute
 
 # Default parallel jobs

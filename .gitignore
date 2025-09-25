@@ -77,7 +77,7 @@ debug/**
 !debug/.gitkeep
 !debug/**/.gitkeep
 
-# Optional: if you ever mirror models outside outcomes/, ignore those too
+# Optional: if we ever mirror models outside outcomes/, ignore those too
 models/**
 !models/
 !models/**/
