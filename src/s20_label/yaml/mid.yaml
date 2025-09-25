@@ -1,0 +1,145 @@
+# ==========================================================
+# Mid-Level Label Rules (spec-aligned; exact occupancy guards)
+# ==========================================================
+# Notes:
+# - Time windows use UTC (set in mid_level.py).
+# - Kids-count flags (mid__kids_count_*) come from Python mid-level.
+# - Use low-level occupancy flags when available.
+# ==========================================================
+
+# ------------ Time Window Helpers (UTC only) ------------
+mid__weekday:
+  condition: "context.get('utc_weekday', 0) <= 4"
+
+# Morning school commute: prefer route; fall back to time bucket
+mid__morning_school_commute_window:
+  condition: |
+    flags.get('mid__route_is_home2school', False)
+
+# After-school pickup (school → sports): prefer journey/alias; fall back to time bucket
+mid__after_school_pickup_window:
+  condition: "flags.get('mid__route_is_school2sports', False)"
+
+
+# Evening work commute: prefer route; fall back to time bucket
+mid__work_commute_window:
+  condition: "flags.get('mid__route_is_work2home', False)"
+
+# ------------ Journey / Intent Helpers ------------
+mid__journey_started:
+  condition: "record.get('current_speed', 0) > context.get('motion_threshold_mph', 1.0)"
+
+mid__journey_stopped:
+  condition: "record.get('current_speed', 0) <= context.get('motion_threshold_mph', 1.0)"
+
+mid__intent_home2school:
+  condition: "flags.get('mid__journey_home_to_school', False) or flags.get('mid__route_intent_home2school', False)"
+
+# Use journey flag or legacy alias that mid-level emits; do NOT rely on mid__route_is_school2sports
+mid__intent_school2sports:
+  condition: "flags.get('mid__journey_school_to_sports_class', False) or flags.get('mid__school_to_sports_run', False)"
+
+mid__intent_work2home:
+  condition: "flags.get('mid__journey_work_to_home', False) or flags.get('mid__route_is_work2home', False)"
+
+# ------------ Identity / Composition ------------
+mid__primary_driver_present:
+  condition: >
+    flags.get('low__primary_driver_detected', False)
+    or (record.get('driver_present') and (record.get('driver_id') in (context.get('primary_driver_ids') or [])))
+
+mid__secondary_driver_present:
+  condition: >
+    flags.get('low__secondary_driver_detected', False)
+    or (record.get('driver_present') and (record.get('driver_id') in (context.get('secondary_driver_ids') or [])))
+
+mid__mom_driving:
+  condition: >
+    flags.get('low__mom_driving', False)
+    or (record.get('driver_present') and (record.get('driver_id') in (context.get('mom_driver_ids') or [])))
+
+# ------------ Place Nearness (delegated to low-level) ------------
+mid__near_home:
+  condition: "flags.get('low__near_home', False)"
+
+mid__near_school:
+  condition: "flags.get('low__near_school', False)"
+
+mid__near_sports_class:
+  condition: "flags.get('low__near_sports_class', False)"
+
+mid__near_work:
+  condition: "flags.get('low__near_work', False)"
+
+# ------------ Route Matching / Progress (proxies) ------------
+mid__route_progress_started:
+  condition: "flags.get('mid__route_matched', False) and flags.get('low__vehicle_in_motion', False)"
+
+mid__route_progress_halfway:
+  condition: >
+    flags.get('mid__route_matched', False)
+    and flags.get('low__gps_change_detected', True)
+    and not flags.get('mid__near_home', False)
+    and not flags.get('mid__near_school', False)
+
+mid__route_progress_almost_done:
+  condition: >
+    (flags.get('mid__route_is_home2school', False) and flags.get('mid__near_school', False))
+    or (flags.get('mid__route_is_school2home', False) and flags.get('mid__near_home', False))
+    or (flags.get('mid__route_is_work2home', False) and flags.get('mid__near_home', False))
+
+mid__route_progress_complete:
+  condition: >
+    flags.get('mid__journey_stopped', False)
+    and (flags.get('mid__near_school', False) or flags.get('mid__near_home', False)
+         or flags.get('mid__near_sports_class', False) or flags.get('mid__near_work', False))
+
+# ==========================================================
+# Exact Occupancy Guards per Trip Type (SPEC)
+# ==========================================================
+
+# Trip 1: Home → School (morning): primary driver + two kids, no front passenger.
+mid__occ_home2school_exact:
+  condition: >
+    flags.get('mid__primary_driver_present', False)
+    and flags.get('mid__kids_count_2', False)
+    and not flags.get('low__front_passenger_occupied', False)
+
+# Trip 2: School → Sports (afternoon): same as above.
+mid__occ_school2sports_exact:
+  condition: >
+    flags.get('mid__primary_driver_present', False)
+    and flags.get('mid__kids_count_2', False)
+    and not flags.get('low__front_passenger_occupied', False)
+
+# Trip 3: Work → Home (evening) — secondary driver alone
+mid__occ_work2home_solo:
+  condition: >
+    flags.get('mid__secondary_driver_present', False)
+    and (record.get('__passenger_count', 0) == 0)
+    and flags.get('mid__kids_count_0', False)
+
+# ==========================================================
+# Pattern-Context Flags (time window + intent + occupancy)
+# ==========================================================
+
+# Morning: home → school with exact occupancy
+mid__morning_school_commute_context:
+  condition: >
+    flags.get('mid__intent_home2school', False)
+    and flags.get('mid__morning_school_commute_window', False)
+    and flags.get('mid__occ_home2school_exact', False)
+
+# Afternoon: school → sports with exact occupancy
+mid__after_school_pickup_context:
+  condition: >
+    flags.get('mid__intent_school2sports', False)
+    and flags.get('mid__after_school_pickup_window', False)
+    and flags.get('mid__occ_school2sports_exact', False)
+
+# Evening: work → home with secondary driver solo
+mid__evening_work_commute_context:
+  condition: >
+    flags.get('mid__intent_work2home', False)
+    and flags.get('mid__work_commute_window', False)
+    and flags.get('mid__occ_work2home_solo', False)

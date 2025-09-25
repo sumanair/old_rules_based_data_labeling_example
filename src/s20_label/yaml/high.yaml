@@ -1,0 +1,60 @@
+# =========================
+# High-Level Pattern Rules (UTC, aligned with current mid/low)
+# =========================
+
+# 1) Morning dropoff • Primary driver + exactly two kids • Home → School
+- name: pattern__morning_school_run
+  description: Morning dropoff (primary driver, two kids) on home→school
+  required_flags:
+    # Core positives (time + intent + occupancy)
+    - { name: mid__morning_school_commute_window,  weight: 0.30 }
+    - { name: mid__intent_home2school,             weight: 0.30 }
+    - { name: mid__primary_driver_present,         weight: 0.20 }
+    - { name: mid__kids_count_2,                   weight: 0.20 }
+
+    # Supporting positives (route/position proxies)
+    - { name: mid__route_is_home2school,           weight: 0.10 }
+    - { name: mid__route_progress_started,         weight: 0.05 }
+    - { name: mid__near_school,                    weight: 0.10 }
+
+    # Negatives (no adult/front passenger; enforce exactly two kids)
+    - { name: mid__front_passenger_occupied,       weight: -0.20 }
+    - { name: mid__kids_count_1,                   weight: -0.15 }
+    - { name: mid__kids_count_0,                   weight: -0.25 }
+
+# 2) After-school pickup → sports class • Primary driver + exactly two kids
+- name: pattern__after_school_pickup_to_sports_class
+  description: After-school pickup to sports class (primary driver, exactly two kids)
+  required_flags:
+    # Core positives
+    - { name: mid__after_school_pickup_window,     weight: 0.35 }
+    - { name: mid__intent_school2sports,           weight: 0.30 }
+    - { name: mid__primary_driver_present,         weight: 0.20 }
+    - { name: mid__kids_count_2,                   weight: 0.20 }
+
+    # Supporting positives (no explicit route flag exists; use proximity/progress)
+    - { name: mid__route_progress_started,         weight: 0.05 }
+    - { name: mid__near_sports_class,              weight: 0.15 }
+
+    # Negatives
+    - { name: mid__front_passenger_occupied,       weight: -0.15 }
+    - { name: mid__kids_count_1,                   weight: -0.20 }
+    - { name: mid__kids_count_0,                   weight: -0.30 }
+
+# 3) Evening work → home • Secondary driver • Solo
+- name: pattern__evening_work_commute_solo
+  description: Evening work→home solo (secondary driver only)
+  required_flags:
+    # Core positives
+    - { name: mid__work_commute_window,            weight: 0.35 }
+    - { name: mid__intent_work2home,               weight: 0.25 }
+    - { name: mid__secondary_driver_present,       weight: 0.30 }
+
+    # Supporting positives
+    - { name: mid__route_is_work2home,             weight: 0.15 }
+    - { name: mid__route_progress_started,         weight: 0.05 }
+    - { name: mid__near_home,                      weight: 0.10 }
+
+    # Negatives (clean solo)
+    - { name: mid__front_passenger_occupied,       weight: -0.40 }
+    - { name: mid__kids_count_nonzero,             weight: -0.40 }

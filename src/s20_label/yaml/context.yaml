@@ -1,0 +1,115 @@
+# =========================
+# Context Configuration for Low-Level Label Rules
+# =========================
+# These values get merged into the runtime context for rule evaluation.
+# They provide thresholds, reference GPS coordinates, and defaults.
+# Adjust as needed for different deployments.
+
+# ---- Motion thresholds ----
+# Speed above this (mph) counts as "vehicle in motion"
+motion_threshold_mph: 1.0
+
+# ---- Fan bands (FAN_LEVEL_OFF, FAN_LEVEL_1..7) ----
+# Mapping used by low__fan_low, low__fan_mid, low__fan_high
+fan_low_min: 1     # lowest "low" fan speed
+fan_low_max: 3     # highest "low" fan speed
+fan_mid_min: 4     # lowest "mid" fan speed
+fan_mid_max: 6     # highest "mid" fan speed
+fan_high_level: 7  # exact fan speed for "high"
+
+# ---- Cabin target temperature thresholds ----
+# <= this value (°F) counts as "low temp target"
+cabin_target_low_max_f: 57.0
+
+# ---- Geofence tolerances ----
+# Differences in degrees of latitude/longitude considered "near" a location
+# ~0.001° ≈ 100–110 m (latitude dependent)
+geofence_delta_lat_deg: 0.001
+geofence_delta_lon_deg: 0.001
+
+# ---- Time gating (optional) ----
+# Days of week when rules apply (0=Mon … 6=Sun)
+active_weekdays: [0, 1, 2, 3, 4]  # Mon–Fri
+# Active time window (24h clock, UTC hours)
+start_hour: 6
+end_hour: 22
+
+# ---- Door open→close memory (stateful, updated by tracker) ----
+# These flags start as false and should be flipped true
+# when a door has been opened then closed (implying someone entered).
+door_closed_after_open:
+  driver: false
+  passenger: false
+  second_row_rear_driver: false
+  second_row_rear_passenger: false
+
+# ---- GPS reference locations ----
+# Anchors used by low__near_home, low__near_school, etc.
+# Representative real-world coordinates (can be updated per household).
+locations:
+  home:     # 5814 Tara Hill Dr, Dublin, OH 43017
+    lat: 40.1103656
+    lon: -83.1458244
+  work:     # 21001 State Route 739, Raymond, OH 43067
+    lat: 40.3020732
+    lon: -83.5302985
+  school:   # 5950 Sells Mill Dr, Dublin, OH 43017
+    lat: 40.1160333
+    lon: -83.1501485
+  grocery:  # 6700 Perimeter Loop Rd, Dublin, OH 43017
+    lat: 40.1029705
+    lon: -83.1562181
+  soccer:   # 7401 Avery Rd, Dublin, OH 43017
+    lat: 40.1442677
+    lon: -83.1636832
+  other:    # 19988 OH-664 Scenic, Logan, OH 43138
+    lat: 39.557233
+    lon: -82.39399
+
+# Flattened values for rule engine (duplicated from above for direct lookups)
+home_lat:   40.1103656
+home_lon:  -83.1458244
+work_lat:   40.3020732
+work_lon:  -83.5302985
+school_lat: 40.1160333
+school_lon: -83.1501485
+grocery_lat: 40.1029705
+grocery_lon: -83.1562181
+soccer_lat: 40.1442677
+soccer_lon: -83.1636832
+other_lat:  39.557233
+other_lon: -82.39399
+
+# ---- Optional generic geofences ----
+# Can be filled dynamically for a specific trip.
+start_lat:
+start_lon:
+end_lat:
+end_lon:
+
+# ---- Driver/key fob identifiers (optional) ----
+# Used by low__primary_driver_detected, low__secondary_driver_detected
+primary_driver_fob:
+secondary_driver_fob:
+
+# ---- Geofence hysteresis (meters & samples) ----
+geofence_enter_radius_m: 120
+geofence_exit_radius_m: 180
+geofence_min_enter_samples: 2
+geofence_min_exit_samples: 2
+
+# ---- Time windows (all UTC hours, 0–23) ----
+# Morning school commute: 07:00–08:00 UTC (inclusive of end hour if desired)
+morning_school_commute_hours: [7, 8]
+
+# Afternoon school pickup: 15:00–17:00 UTC
+school_pickup_hours: [15, 17]
+
+# Evening work commute: 17:00–19:00 UTC
+work_commute_hours: [17, 19]
+
+# ---- Mom/driver identity (optional) ----
+primary_is_mom: true
+mom_driver_ids: [1]
+primary_driver_ids: [1]
+secondary_driver_ids: [2]

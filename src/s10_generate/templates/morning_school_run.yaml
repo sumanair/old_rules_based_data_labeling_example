@@ -1,0 +1,248 @@
+# ──────────────────────────────────────────────────────────────
+# TIME CONVENTION NOTICE
+# ──────────────────────────────────────────────────────────────
+# All timestamps, hours, and weekday rules in this project are UTC.
+# - `trip` uses UTC calendar only.
+# - `context.start_hour` / `end_hour` are UTC hours.
+# - `scenario_condition.time_rules` evaluates weekdays in UTC.
+# - No DST or local timezone conversions are applied.
+# ──────────────────────────────────────────────────────────────
+
+pattern: morning_school_run
+
+metadata:
+  description: Morning school run — driver with two passengers boarding at home, destination school.
+  human_context: Mom (Hannah) with two kids.
+  pattern: morning_school_run
+  run_seed: 12345
+
+# ──────────────────────────────────────────────────────────────
+# Expected Outputs
+# ──────────────────────────────────────────────────────────────
+expected_outputs:
+  default:
+    hvac_temp_f: 81.0
+    hvac_fan_level: 1
+    drive_mode: Normal
+  when: "scenario.passed"
+  respond:
+    hvac_temp_f: 72.0
+    hvac_fan_level: 7
+    # drive_mode intentionally omitted
+
+# ──────────────────────────────────────────────────────────────
+# Control Targets
+# ──────────────────────────────────────────────────────────────
+control_targets:
+  hvac:
+    temp_f: 72.0
+    fan_level: 7
+    apply_to_fields:
+      - hvac_fan_level
+      - fan_speed
+  enforce_in_generation: true
+
+  enforcement_style:
+    mode: staged_ramp
+    temperature_profile:
+      phases:
+        - { kind: hold,  value_f: 81.0, until_pct: "3%" }
+        - { kind: ramp,  from_f: 81.0, to_f: 71.0, until_pct: "55%" }
+        - { kind: settle,to_f: 72.0, until_pct: "75%" }
+        - { kind: hold,  value_f: 72.0, until_pct: "100%" }
+    fan_profile:
+      phases:
+        - { kind: hold,        level: keep, until_pct: "2%" }   # startup lag
+        - { kind: step,        level: 5,    at_pct:   "2%" }    # initial blast
+        - { kind: ramp_levels, from: 5,     to: 7,    until_pct: "15%" } # reach max ~15%
+        - { kind: hold,        level: 7,    until_pct: "100%" }          # hold max
+    noise:
+      temp_f_std: 0.2
+      fan_level_flip_p: 0.0
+
+  export_to_sidecar: true
+
+# ──────────────────────────────────────────────────────────────
+# Trip Generation (UTC)
+# ──────────────────────────────────────────────────────────────
+trip:
+  timezone: "UTC"
+
+generation:
+  dates:
+    mode: "uniform_dow"
+    start: "2025-07-01"
+    end:   "2025-09-30"
+    include: "both"         # runtime param controls weekday vs weekend
+    per_dow: 120
+  time_jitter:
+    minute_jitter: [0, 40]
+    second_jitter: [0, 50]
+
+context:
+  pattern_id: 1
+  start_hour: 7
+  end_hour: 8
+  journey_origin_label: home
+  journey_destination_label: school
+
+# ──────────────────────────────────────────────────────────────
+# Timing + Routes
+# ──────────────────────────────────────────────────────────────
+duration_ms: 120000
+sampling_interval_ms: 15
+
+route_sampling:
+  progress: { mode: linear }
+  jitter: { std_m: 2.0, corr_seconds: 3.0, seed: 42 }
+
+pattern_plan:
+  mode: choice
+  weights:
+    morning_school_run_A: 0.5
+    morning_school_run_B: 0.5
+
+# ──────────────────────────────────────────────────────────────
+# Occupancy Plan
+# ──────────────────────────────────────────────────────────────
+occupancy_plan:
+  passenger_count: 2
+  seat_pool:
+    - second_row_rear_driver
+    - second_row_rear_passenger
+
+passenger_occupancy:
+  choose_from:
+    - [second_row_rear_driver, second_row_rear_passenger]
+  weights: [1.0]
+  events:
+    driver_board_at_record: 100
+    board_at_record: 500
+    close_at_record: 700
+    door_open_hold_records: 3
+    driver_door_open_hold_records: 2
+    door_close_hold_records: 1
+    seatbelt_delay_records: [2, 6]
+
+# ──────────────────────────────────────────────────────────────
+# Scenario Condition (runtime weekday override)
+# ──────────────────────────────────────────────────────────────
+scenario_condition:
+  version: 1
+  time_rules:
+    require_weekday: ${REQUIRE_WEEKDAY}   # generator sets true/false at runtime
+    require_pattern_window: 1             # must fall in 07:00–08:00 UTC
+  occupancy_rules:
+    require_driver_in: true
+    min_other_occupied: 2
+    max_other_occupied: 2
+    seats_considered: [second_row_rear_driver, second_row_rear_passenger]
+    ignore: { driver_seatbelt: true }
+  route_rules:
+    expect_route_variant_from_plan: true
+    buffer_m: 50
+    min_on_route_fraction_by_elapsed:
+      - ["10%", 0.50]
+      - ["25%", 0.60]
+      - ["50%", 0.72]
+      - ["75%", 0.80]
+      - ["90%", 0.83]
+      - ["100%", 0.85]
+    destination_geofence: { label: school, radius_m: 120 }
+  movement_rules:
+    min_speed_mph: 2.0
+    first_move_deadline: "25%"
+    min_moving: { fraction_of_records: 0.20 }
+    min_distance_m: 300
+    max_stationary_streak_ms: 15000
+    max_stationary_fraction_of_trip: 0.50
+
+  scoring:
+    weights:
+      time: 0.25
+      occupancy: 0.30
+      movement: 0.20
+      route: 0.25
+    pass_threshold: 0.70
+    hard_fail:
+      - name: time_window
+        when: "time_rules.require_pattern_window and not model_time.is_in_pattern_window"
+      - name: stationary_trip
+        when: "movement.distance_m < 100 or movement.moving_records < normalized.min_moving_records"
+      - name: unknown_route_or_destination
+        when: "route.variant_unknown or route.destination_label_missing or route.destination_entered == false"
+    penalties:
+      - name: low_occupancy_only_one_passenger
+        when: "occupancy.others_occupied == 1"
+        deduct: 0.15
+
+# ──────────────────────────────────────────────────────────────
+# Variables (Signals)
+# ──────────────────────────────────────────────────────────────
+variables:
+  driver_id: { pattern: constant, value: 1, possible_range: { min: 1, max: 10 } }
+  driver_present: { pattern: constant, value: true }
+  seat_occupancy.driver: { pattern: constant, value: true }
+  seatbelt_status.driver: { pattern: constant, value: true }
+
+  transmission_gear:
+    pattern: step
+    at_ms: [0, 5000]
+    steps: [P, D]
+    possible_values: [P, R, N, D]
+
+  current_speed:
+    pattern: ramp
+    from: 0.0
+    to: 45.0
+    jitter: 0.8
+
+  # Start can be anything; control_targets forces early ramp to 7.
+  fan_speed:
+    pattern: one_of
+    choices: [FAN_LEVEL_1, FAN_LEVEL_2, FAN_LEVEL_3, FAN_LEVEL_4]
+    weights: [0.4, 0.25, 0.2, 0.15]
+    sample_once: true
+    possible_values:
+      - FAN_LEVEL_1
+      - FAN_LEVEL_2
+      - FAN_LEVEL_3
+      - FAN_LEVEL_4
+      - FAN_LEVEL_5
+      - FAN_LEVEL_6
+      - FAN_LEVEL_7
+
+  hvac_fan_level:
+    pattern: derived_from
+    source: fan_speed
+    mapping:
+      FAN_LEVEL_1: 1
+      FAN_LEVEL_2: 2
+      FAN_LEVEL_3: 3
+      FAN_LEVEL_4: 4
+      FAN_LEVEL_5: 5
+      FAN_LEVEL_6: 6
+      FAN_LEVEL_7: 7
+
+  outside_temp:        { pattern: ramp, from: 81.0, to: 85.0, jitter: 0.2 }
+  cabin_temp_current:  { pattern: constant, value: 81.0 }
+  cabin_temp_target:   { pattern: constant, value: 72.0 }
+
+  vent_mode:
+    pattern: one_of
+    choices: [face, bi-level, floor]
+    weights: [0.7, 0.2, 0.1]
+    sample_once: true
+
+  recirculation_on:    { pattern: bernoulli, p_true: 0.2 }
+  ptg_status:
+    pattern: one_of
+    choices: [locked, unlocked]
+    weights: [0.85, 0.15]
+
+  sunroof_closed:                { pattern: bernoulli, p_true: 0.95 }
+  window_status.driver_front:    { pattern: bernoulli, p_true: 0.02 }
+  window_status.passenger_front: { pattern: bernoulli, p_true: 0.02 }
+  window_status.rear_left:       { pattern: bernoulli, p_true: 0.03 }
+  window_status.rear_right:      { pattern: bernoulli, p_true: 0.03 }
+  zones_active:                  { pattern: constant, value: [front] }

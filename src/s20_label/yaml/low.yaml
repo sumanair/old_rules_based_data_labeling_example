@@ -1,0 +1,161 @@
+# =========================
+# Low-Level Label Rules (spec-aligned; no duplicates)
+# =========================
+
+# ---- Basic Driving Status ----
+
+low__car_moving:
+  conditions:
+    - current_speed: "> 0"
+
+low__vehicle_in_motion:
+  context_aware: True
+  condition: "record.get('current_speed', 0) > context.get('motion_threshold_mph', 1.0)"
+
+low__engine_running:
+  # Keep this lenient; RPM>600 works well for sim data
+  conditions:
+    - engine_speed_rpm: "> 600"
+
+# ---- HVAC and Climate ----
+
+low__hvac_on:
+  context_aware: True
+  condition: "_norm_fan(record.get('fan_speed')) >= 1"
+
+low__fan_low:
+  context_aware: True
+  condition: "1 <= _norm_fan(record.get('fan_speed')) <= 3"
+
+low__fan_mid:
+  context_aware: True
+  condition: "4 <= _norm_fan(record.get('fan_speed')) <= 6"
+
+low__fan_high:
+  context_aware: True
+  condition: "_norm_fan(record.get('fan_speed')) == 7"
+
+low__cabin_target_temp_low:
+  context_aware: True
+  condition: "record.get('cabin_temp_target') is not None and record.get('cabin_temp_target') <= context.get('cabin_target_low_max_f', 57.0)"
+
+# ---- GPS and Location ----
+
+low__gps_change_detected:
+  conditions:
+    - gps_lat: "delta > 0.000005"
+    - gps_lon: "delta > 0.000005"
+
+low__near_home:
+  context_aware: True
+  condition: "abs(record.get('gps_lat', 0) - context.get('home_lat', 0)) < context.get('geofence_delta_lat_deg', 0.001) and abs(record.get('gps_lon', 0) - context.get('home_lon', 0)) < context.get('geofence_delta_lon_deg', 0.001)"
+
+low__near_school:
+  context_aware: True
+  condition: "abs(record.get('gps_lat', 0) - context.get('school_lat', 0)) < context.get('geofence_delta_lat_deg', 0.001) and abs(record.get('gps_lon', 0) - context.get('school_lon', 0)) < context.get('geofence_delta_lon_deg', 0.001)"
+
+
+low__near_work:
+  context_aware: True
+  condition: "abs(record.get('gps_lat', 0) - context.get('work_lat', 0)) < context.get('geofence_delta_lat_deg', 0.001) and abs(record.get('gps_lon', 0) - context.get('work_lon', 0)) < context.get('geofence_delta_lon_deg', 0.001)"
+
+low__near_sports_class:
+  context_aware: True
+  condition: "abs(record.get('gps_lat', 0) - context.get('soccer_lat', 0)) < context.get('geofence_delta_lat_deg', 0.001) and abs(record.get('gps_lon', 0) - context.get('soccer_lon', 0)) < context.get('geofence_delta_lon_deg', 0.001)"
+
+# ---- More GPS Proximity ----
+low__near_grocery:
+  context_aware: True
+  condition: "abs(record.get('gps_lat', 0) - context.get('grocery_lat', 0)) < context.get('geofence_delta_lat_deg', 0.001) and abs(record.get('gps_lon', 0) - context.get('grocery_lon', 0)) < context.get('geofence_delta_lon_deg', 0.001)"
+
+# low__near_other:
+#   context_aware: True
+#   condition: "abs(record.get('gps_lat', 0) - context.get('other_lat', 0)) < context.get('geofence_delta_lat_deg', 0.001) and abs(record.get('gps_lon', 0) - context.get('other_lon', 0)) < context.get('geofence_delta_lon_deg', 0.001)"
+
+# ---- Occupancy and Presence (SPEC) ----
+# Use hysteresis helpers from low_level.py to avoid flaky door/belt signals.
+# ---- Occupancy and Presence (SPEC) ----
+# Presence: any reliable driver signal (driver_present/seat/ belt)
+low__driver_present:
+  context_aware: True
+  condition: |
+    bool(record.get('driver_present', False)) or
+    bool((record.get('seat_occupancy') or {}).get('driver', False)) or
+    bool((record.get('seatbelt_status') or {}).get('driver', False))
+
+# Primary/secondary detection are mutually exclusive, belt preferred (but not strictly required)
+low__primary_driver_detected:
+  context_aware: True
+  condition: |
+    _id   = record.get('driver_id')
+    _prim = (_id in (context.get('primary_driver_ids') or []))
+    _sec  = (_id in (context.get('secondary_driver_ids') or []))
+    _ok   = bool((record.get('seatbelt_status') or {}).get('driver', False)) or bool(record.get('driver_present', False))
+    (_prim and not _sec and _ok)
+
+low__secondary_driver_detected:
+  context_aware: True
+  condition: |
+    _id   = record.get('driver_id')
+    _prim = (_id in (context.get('primary_driver_ids') or []))
+    _sec  = (_id in (context.get('secondary_driver_ids') or []))
+    _ok   = bool((record.get('seatbelt_status') or {}).get('driver', False)) or bool(record.get('driver_present', False))
+    (_sec and not _prim and _ok)
+
+# Mom = explicit list OR primary_is_mom; belt or driver_present required
+low__mom_driving:
+  context_aware: True
+  condition: |
+    _id    = record.get('driver_id')
+    _ismom = (_id in (context.get('mom_driver_ids') or [])) or (context.get('primary_is_mom', False) and (_id in (context.get('primary_driver_ids') or [])))
+    _ok    = bool((record.get('seatbelt_status') or {}).get('driver', False)) or bool(record.get('driver_present', False))
+    (_ismom and _ok)
+
+# Seat occupancy (non-driver) = seat door open→close + that seat's belt engaged AFTER that close
+low__front_passenger_occupied:
+  context_aware: True
+  condition: "_seat_occupied_by_spec(record, context, 'front_passenger')"
+
+low__rear_driver_occupied:
+  context_aware: True
+  condition: "_seat_occupied_by_spec(record, context, 'rear_driver')"
+
+low__rear_passenger_occupied:
+  context_aware: True
+  condition: "_seat_occupied_by_spec(record, context, 'rear_passenger')"
+
+low__rear_seat_occupied_any:
+  context_aware: True
+  condition: "_seat_occupied_by_spec(record, context, 'rear_driver') or _seat_occupied_by_spec(record, context, 'rear_passenger')"
+
+# (Removed: low__driver_seat_occupied_implied – redundant with low__driver_present)
+
+# ---- Environment ----
+
+low__sunroof_closed:
+  context_aware: True
+  condition: "_is_closed(record.get('sunroof_closed'))"
+
+low__windows_all_closed:
+  # Safe vs missing keys: equality will be False if a key is missing (-> None),
+  # so this rule only turns True when *all* listed keys are explicitly False.
+  conditions:
+    - window_status.driver_front: "== False"
+    - window_status.passenger_front: "== False"
+    - window_status.rear_left: "== False"
+    - window_status.rear_right: "== False"
+
+# ---- Door and Lock Status ----
+
+low__any_door_open:
+  context_aware: True
+  condition: "record.get('__doors_effective_any_open', any(record.get('door_switch_status', {}).values()))"
+
+low__main_doors_closed:
+  context_aware: True
+  condition: "not record.get('__doors_effective_any_open', any(record.get('door_switch_status', {}).values()))"
+
+low__main_doors_locked:
+  context_aware: True
+  condition: "_is_true(record.get('door_lock_status', {}).get('locked'))"
+

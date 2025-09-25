@@ -1,0 +1,59 @@
+{
+  "version": "1.1",
+  "time_convention": "UTC",
+  "run_id": "45526d0f-cbf5-45ff-8af4-c4458219c036",
+  "created_at_utc": "2025-09-07T17:57:55.492811Z",
+  "data": {
+    "path": ".",
+    "size_bytes": 4096
+  },
+  "sidecar": {
+    "path": "..metadata.json",
+    "size_bytes": 1453,
+    "checksum_sha256": "f7410ecd01349fb9cd969fe028283b611be29ca7d0716256e84900b3a96ae86e"
+  },
+  "run": {
+    "pattern": "morning_school_run",
+    "seed": 42,
+    "actual_seed": 42,
+    "generator_version": "0.1.0"
+  },
+  "trip": {
+    "start_time_ms_epoch": 1752735960000,
+    "end_time_ms_epoch": 1752736079985,
+    "timezone": "UTC",
+    "date_local": "2025-07-17",
+    "pattern_id": "1",
+    "weekday_local": 3,
+    "weekday_type": "weekday",
+    "reset_triggered": false,
+    "weekday_type_for_gating": "weekday"
+  },
+  "segments": [
+    {
+      "index": 0,
+      "route_name": "morning_school_run_B",
+      "csv_path": "C:\\Users\\sumap\\Projects\\honda\\honda_model_training_engine\\src\\s00_utils\\routes\\morning_school_dropoff_2.csv",
+      "n_records": 8000,
+      "buffer_m": 50.0,
+      "on_route_fraction": 1.0,
+      "duration_ms": 120000
+    }
+  ],
+  "route_summary": {
+    "n_segments": 1,
+    "total_records": 8000,
+    "weighted_on_route_fraction": 1.0
+  },
+  "stats": {
+    "num_records": 8000,
+    "on_route_fraction": 1.0
+  },
+  "labels": {},
+  "code": {},
+  "env": {
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.22631-SP0"
+  },
+  "data_path": "outcomes\\data\\o10_generated\\morning_school_run\\jsonl\\morning_school_run_2025-07-17_07-06-32_utc.jsonl"
+}

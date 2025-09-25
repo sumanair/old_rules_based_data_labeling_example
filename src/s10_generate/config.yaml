@@ -1,0 +1,285 @@
+defaults:
+  # ────────────────────────────────────────────────────────────
+  # Runtime
+  # ────────────────────────────────────────────────────────────
+  duration_ms: 180000
+  sampling_interval_ms: 25
+  ms_to_seconds: 1000.0
+
+  # Use UTC everywhere to avoid DST/locale issues
+  timezone: "UTC"
+
+  # ────────────────────────────────────────────────────────────
+  # RESET (single place for all reset defaults/overrides)
+  # ────────────────────────────────────────────────────────────
+  reset:
+    # When does reset apply?
+    # - "auto": if BOTH context.start_hour and context.start_minute are missing
+    # - "explicit": only if the template sets context.reset: true
+    mode: "auto"
+
+    # If reset triggers, use this start time (UTC)
+    default_start_hour: 0
+    default_start_minute: 0
+
+    # If reset triggers, use this weekday type ONLY for window gating
+    # (does NOT change the true calendar weekday)
+    weekday_type_for_gating: "weekend"   # "weekday" | "weekend"
+
+    # Optional record-level overrides while in reset (kept minimal)
+    raw_record_overrides:
+      driver_id: 0
+      cabin_temp_target: 70.0
+      fan_speed: "FAN_LEVEL_1"           # Low (1)
+      drive_mode: "Normal"
+      door_lock_status:
+        locked: false                    # singular global lock flag
+
+  # ────────────────────────────────────────────────────────────
+  # Time policy (epoch-first; compute-only helpers)
+  # ────────────────────────────────────────────────────────────
+  time_policy:
+    build_start_from:
+      # If present in the template, this wins and everything is derived from it.
+      epoch_field: "trip.start_time_ms_epoch"
+
+      # Fallbacks (used only if epoch_field is absent).
+      # If reset.mode == "auto" AND start_* are missing, the generator should
+      # use defaults.reset.default_start_hour/minute.
+      source: "trip.date_local"          # interpret in UTC
+      hour_field: "context.start_hour"
+      minute_field: "context.start_minute"
+
+    # NOTE: The following fields are computed in-memory to drive synthesis,
+    # NOT serialized into RawRecord output. Some may be copied into the
+    # sidecar metadata file for traceability.
+    compute_only_emit:
+      # Trip timestamps (derived from epoch) — UTC only
+      - trip.start_time_utc
+      - trip.start_time_ms_epoch
+      - trip.end_time_utc
+      - trip.end_time_ms_epoch
+
+      # Model-time (UTC)
+      - model_time.hour_utc
+      - model_time.minute_utc
+      - model_time.weekday_utc
+      - model_time.weekday_type
+      - model_time.pattern_id
+      - model_time.is_in_pattern_window
+      - model_time.is_between_7_8_utc      # convenience for Pattern 1 (07–08 UTC)
+      - model_time.is_between_3_5_utc      # convenience for Pattern 2 (15–17 UTC)
+      - model_time.is_between_5_7_utc      # convenience for Pattern 3 (17–19 UTC)
+      - model_time.ms_since_midnight_utc   # 0..86_399_999
+      - model_time.minute_of_day_utc       # 0..1439
+      - model_time.ms_since_trip_start     # 0 at first record
+
+  # ────────────────────────────────────────────────────────────
+  # Output controls
+  # ────────────────────────────────────────────────────────────
+  output:
+    raw_record_only: true                 # synth output = RawRecord stream only
+    emit_record_time_fields: ["timestamp_ms"]
+    write_metadata_sidecar: true          # also write <data_file>.metadata.json
+    metadata_sidecar_extension: ".metadata.json"
+
+  # ────────────────────────────────────────────────────────────
+  # Scenario defaults (template can override)
+  # ────────────────────────────────────────────────────────────
+  scenario_defaults:
+    movement_rules:
+      # mph is preferred; generator may also accept kph but mph wins if both present
+      min_speed_mph: 2.0
+      first_move_deadline: "25%"              # % of duration
+      min_moving: { fraction_of_records: 0.20 }
+      min_distance_m: 300
+      acceleration_hint: { lookahead: "5%" }
+      max_stationary_streak_ms: 15000
+      max_stationary_fraction_of_trip: 0.50
+
+    route_rules:
+      buffer_m: 50
+      # Elapsed fraction -> minimum on-route fraction (confidence should rise)
+      min_on_route_fraction_by_elapsed:
+        - ["10%", 0.50]
+        - ["25%", 0.60]
+        - ["50%", 0.72]
+        - ["75%", 0.80]
+        - ["90%", 0.83]
+        - ["100%", 0.85]
+      destination_geofence: { label: school, radius_m: 120 }
+
+    scoring:
+      weights: { time: 0.25, occupancy: 0.30, movement: 0.20, route: 0.25 }
+      pass_threshold: 0.70
+
+  # ────────────────────────────────────────────────────────────
+  # Route resampling + jitter (template can override)
+  # ────────────────────────────────────────────────────────────
+  route_sampling:
+    progress:
+      mode: linear                # linear | custom
+      knots: []                   # for custom: [[elapsed_pct, progress_pct], ...]
+    jitter:
+      std_m: 2.0                  # small: 1–5 m keeps you well inside 50 m buffer
+      corr_seconds: 3.0           # temporal smoothness
+      seed: null                  # set int for reproducibility
+
+  # ────────────────────────────────────────────────────────────
+  # Pattern windows (weekday-only, UTC)
+  # ────────────────────────────────────────────────────────────
+  pattern_time_windows:
+    "1":
+      label: "morning_7_8_utc"
+      windows:
+        - start: "07:00"
+          end:   "08:00"
+          weekday_type: "weekday"
+    "2":
+      label: "afternoon_3_5_utc"
+      windows:
+        - start: "15:00"
+          end:   "17:00"
+          weekday_type: "weekday"
+    "3":
+      label: "evening_5_7_utc"
+      windows:
+        - start: "17:00"
+          end:   "19:00"
+          weekday_type: "weekday"
+
+# ────────────────────────────────────────────────────────────
+# Route sets (per pattern)
+# ────────────────────────────────────────────────────────────
+pattern_route_sets:
+  "1":
+    routes: ["morning_school_run_A", "morning_school_run_B"]
+  "2":
+    routes: ["afternoon_school_pickup_A", "afternoon_school_pickup_B"]
+  "3":
+    routes: ["evening_work_commute_A", "evening_work_commute_B"]
+  "4":
+    routes:
+      - unknown_morning_work_commute_A
+      - unknown_morning_work_commute_B
+  "5":
+    routes:
+      - unknown_evening_school_dropoff_A
+      - unknown_evening_school_dropoff_B
+  "6":
+    routes:
+      - unknown_midday_school_pickup_A
+      - unknown_midday_school_pickup_B
+
+# ────────────────────────────────────────────────────────────
+# Route registry (single consolidated block)
+#   - For each route variant, point csv_path at your tiny lat/lon CSV
+#   - buffer_m is your on-route tolerance for confidence checks
+#   - *_base entries are optional helpers if you want origin/destination hints
+# ────────────────────────────────────────────────────────────
+routes:
+  # Pattern 1 (07:00–08:00) — morning school run
+  morning_school_run_A:
+    csv_path: "s00_utils/routes/morning_school_dropoff_1.csv"
+    buffer_m: 50
+  morning_school_run_B:
+    csv_path: "s00_utils/routes/morning_school_dropoff_2.csv"
+    buffer_m: 50
+  morning_school_run_base:
+    origin: "home"
+    destination: "school"
+    polyline: []
+    buffer_m: 50
+
+  # Pattern 2 (15:00–17:00) — afternoon pickup
+  afternoon_school_pickup_A:
+    csv_path: "s00_utils/routes/afternoon_school_pickup_1.csv"
+    buffer_m: 50
+  afternoon_school_pickup_B:
+    csv_path: "s00_utils/routes/afternoon_school_pickup_2.csv"
+    buffer_m: 50
+  afternoon_school_pickup_base:
+    origin: "school"
+    destination: "home"
+    polyline: []
+    buffer_m: 50
+
+  # Pattern 3 (17:00–19:00) — evening commute/activity
+  evening_work_commute_A:
+    csv_path: "s00_utils/routes/evening_work_commute_1.csv"
+    buffer_m: 50
+  evening_work_commute_B:
+    csv_path: "s00_utils/routes/evening_work_commute_2.csv"
+    buffer_m: 50
+  evening_work_commute_base:
+    origin: "work"
+    destination: "home"
+    polyline: []
+    buffer_m: 50
+
+  # Pattern 4–6 (unknowns) — keep commented unless you enable them in pattern_route_sets
+  # unknown_morning_work_commute_A:
+  #   csv_path: "s00_utils/routes/unknown/morning_home2work_commute_1.csv"
+  #   buffer_m: 50
+  # unknown_morning_work_commute_B:
+  #   csv_path: "s00_utils/routes/unknown/morning_home2work_commute_2.csv"
+  #   buffer_m: 50
+  # unknown_evening_school_dropoff_A:
+  #   csv_path: "s00_utils/routes/morning_school_dropoff_1.csv"
+  #   buffer_m: 50
+  # unknown_evening_school_dropoff_B:
+  #   csv_path: "s00_utils/routes/morning_school_dropoff_2.csv"
+  #   buffer_m: 50
+  # unknown_midday_school_pickup_A:
+  #   csv_path: "s00_utils/routes/afternoon_school_pickup_1.csv"
+  #   buffer_m: 50
+  # unknown_midday_school_pickup_B:
+  #   csv_path: "s00_utils/routes/afternoon_school_pickup_2.csv"
+  #   buffer_m: 50
+
+
+# ────────────────────────────────────────────────────────────
+# Locations (optional helpers; not used by generator directly)
+# ────────────────────────────────────────────────────────────
+locations:
+  home:
+    lat: 40.1103656
+    lon: -83.1458244
+  work:
+    lat: 40.3020732
+    lon: -83.5302985
+  school:
+    lat: 40.1160333
+    lon: -83.1501485
+  grocery:
+    lat: 40.1029705
+    lon: -83.1562181
+  soccer:
+    lat: 40.1442677
+    lon: -83.1636832
+  other:
+    lat: 39.557233
+    lon: -82.39399
+
+# ────────────────────────────────────────────────────────────
+# RawRecord defaults (non-reset baseline)
+# ────────────────────────────────────────────────────────────
+raw_record_defaults:
+  engine_speed: 1000
+  rear_zone_temp_target: 19.0
+  rear_zone_fan_speed: "FAN_LEVEL_1"
+  sun_azimuth_angle_deg: 90.0
+  remote_start_activated: false
+  fan_speed: "FAN_LEVEL_1"        # canonical enum; aliases still normalized
+  drive_mode: "Normal"
+  vent_mode: "face"
+  recirculation_on: false
+  ptg_status: "locked"
+  seat_heating_status:
+    driver: false
+    passenger: false
+  seat_ventilation_status:
+    driver: false
+    passenger: false
+  weather: "clear"
+  traction_control_enabled: false

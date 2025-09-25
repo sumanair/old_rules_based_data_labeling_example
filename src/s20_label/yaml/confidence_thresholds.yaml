@@ -1,0 +1,29 @@
+# Confidence thresholds per high-level pattern.
+# Used by high_level.apply_high_level_rules() to set the "passed" flag.
+#
+# NOTE: Our scorer first NORMALIZES each pattern's raw weighted sum to [0, 1]
+# using that pattern’s own positive/negative weight bounds, then clamps.
+# So choose thresholds as normalized probabilities ∈ [0,1].
+
+# ─────────────────────────────────────────────────────────────
+# Morning school run (max normalized ≈ 1.00)
+# ─────────────────────────────────────────────────────────────
+pattern__morning_school_run: 0.63   # needs most core signals present
+
+# ─────────────────────────────────────────────────────────────
+# After-school pickup → sports class (max normalized ≈ 1.00)
+# ─────────────────────────────────────────────────────────────
+pattern__after_school_pickup_to_sports_class: 0.63
+
+# ─────────────────────────────────────────────────────────────
+# Evening work commute (solo, secondary driver)
+# (Its raw max may be < others, but normalization handles this.)
+# ─────────────────────────────────────────────────────────────
+pattern__evening_work_commute_solo: 0.63
+
+# ─────────────────────────────────────────────────────────────
+# Optional knobs (currently ignored by the scorer, but useful
+# if you add margin-based warnings in your pipeline)
+# ─────────────────────────────────────────────────────────────
+# min_margin_for_warning: 0.10  # winner score - runner-up score < margin ⇒ flag as "ambiguous"
+# floor_for_reporting: 0.30     # hide patterns below this score in debug reports

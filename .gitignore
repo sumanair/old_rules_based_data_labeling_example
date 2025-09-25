@@ -1,0 +1,90 @@
+# ─────────────────────────────────────────────────────────────
+# Python
+# ─────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+*.log
+*.tmp
+*.cache
+*.pyo
+
+# Packaging / build
+build/
+dist/
+*.whl
+pip-wheel-metadata/
+
+# Test/coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# Type/style tools
+.mypy_cache/
+.pytype/
+.ruff_cache/
+.dmypy.json
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Virtual envs
+venv/
+.venv/
+env/
+ENV/
+
+# Env files
+.env
+.env.*
+.envrc
+
+# ─────────────────────────────────────────────────────────────
+# OS / IDE
+# ─────────────────────────────────────────────────────────────
+.DS_Store
+.AppleDouble
+._*
+Thumbs.db
+Desktop.ini
+
+# VS Code / JetBrains
+.vscode/
+.idea/
+
+# ─────────────────────────────────────────────────────────────
+# Project outputs (keep .gitkeep placeholders)
+# ─────────────────────────────────────────────────────────────
+
+# outcomes tree (generated data/models) — ignore everything…
+outcomes/**
+# …but keep the directory structure and .gitkeep placeholders
+!outcomes/
+!outcomes/**/
+!outcomes/.gitkeep
+!outcomes/**/.gitkeep
+
+# debug artifacts — ignore everything…
+debug/**
+# …but keep folders and .gitkeep files
+!debug/
+!debug/**/
+!debug/.gitkeep
+!debug/**/.gitkeep
+
+# Optional: if you ever mirror models outside outcomes/, ignore those too
+models/**
+!models/
+!models/**/
+!models/.gitkeep
+!models/**/.gitkeep
+
+# ─────────────────────────────────────────────────────────────
+# Src caches (s10_generate project layout)
+# ─────────────────────────────────────────────────────────────
+src/**/__pycache__/

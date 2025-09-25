@@ -1,0 +1,239 @@
+# ──────────────────────────────────────────────────────────────
+# TIME CONVENTION NOTICE (UTC ONLY)
+# ──────────────────────────────────────────────────────────────
+# - All timestamps, weekday checks, and hours are in UTC.
+# - `trip.date_local` is set at runtime (one date per output file).
+# - Start time is chosen so the whole trip fits inside 15:00–17:00 UTC.
+# ──────────────────────────────────────────────────────────────
+
+pattern: afternoon_school_pickup
+
+metadata:
+  description: Afternoon pickup — driver with two passengers, School → Sports Class.
+  human_context: Mom (Hannah) with two kids headed to sports class.
+  pattern: afternoon_school_pickup
+  run_seed: 23456
+
+# ──────────────────────────────────────────────────────────────
+# Expected Outputs
+# ──────────────────────────────────────────────────────────────
+expected_outputs:
+  default:
+    hvac_temp_f: 81.0
+    hvac_fan_level: 1
+    drive_mode: Normal
+    door_lock_status:
+      locked: false
+  when: "scenario.passed"
+  respond:
+    hvac_temp_f: 68.0
+    hvac_fan_level: 4
+    door_lock_status:
+      locked: true
+
+# ──────────────────────────────────────────────────────────────
+# Control Targets (generator enforcer)
+# ──────────────────────────────────────────────────────────────
+control_targets:
+  hvac:
+    temp_f: 68.0
+    fan_level: 4
+    apply_to_fields:
+      - hvac_fan_level
+      - fan_speed
+    door_lock_status:
+      locked: true
+  enforce_in_generation: true
+
+  enforcement_style:
+    mode: staged_ramp
+    temperature_profile:
+      phases:
+        - { kind: hold,   value_f: 81.0, until_pct: "3%" }       # initial lag
+        - { kind: ramp,   from_f: 81.0, to_f: 66.0, until_pct: "55%" } # overshoot below target
+        - { kind: settle, to_f: 68.0, until_pct: "75%" }         # settle back
+        - { kind: hold,   value_f: 68.0, until_pct: "100%" }     # steady at target
+    fan_profile:
+      phases:
+        - { kind: hold,        level: keep, until_pct: "2%" }     # startup lag
+        - { kind: step,        level: 3,    at_pct:   "2%" }      # quick boost
+        - { kind: ramp_levels, from: 3,     to: 4,    until_pct: "12%" } # reach fan 4 early
+        - { kind: hold,        level: 4,    until_pct: "100%" }   # hold medium
+    noise:
+      temp_f_std: 0.2
+      fan_level_flip_p: 0.0
+
+  export_to_sidecar: true
+
+# ──────────────────────────────────────────────────────────────
+# Trip context (date is set per-file at runtime)
+# ──────────────────────────────────────────────────────────────
+trip:
+  timezone: "UTC"
+
+generation:
+  dates:
+    mode: "uniform_dow"
+    start: "2025-07-01"
+    end:   "2025-09-30"
+    include: "both"
+    per_dow: 120
+  time_jitter:
+    minute_jitter: [0, 40]
+    second_jitter: [0, 50]
+
+context:
+  pattern_id: 2
+  start_hour: 15
+  end_hour: 17
+  journey_origin_label: school
+  journey_destination_label: sports_class
+
+# ──────────────────────────────────────────────────────────────
+# Timing + routes
+# ──────────────────────────────────────────────────────────────
+duration_ms: 120000
+sampling_interval_ms: 15
+
+route_sampling:
+  progress: { mode: linear }
+  jitter: { std_m: 2.0, corr_seconds: 3.0, seed: 42 }
+
+pattern_plan:
+  mode: choice
+  weights:
+    afternoon_school_pickup_A: 0.5
+    afternoon_school_pickup_B: 0.5
+
+# ──────────────────────────────────────────────────────────────
+# Occupancy (rear-only enforced)
+# ──────────────────────────────────────────────────────────────
+occupancy_plan:
+  passenger_count: 2
+  seat_pool:
+    - second_row_rear_driver
+    - second_row_rear_passenger
+
+passenger_occupancy:
+  choose_from:
+    - [second_row_rear_driver, second_row_rear_passenger]
+  weights: [1.0]
+  events:
+    driver_board_at_record: 100
+    board_at_record: 500
+    close_at_record: 700
+    door_open_hold_records: 3
+    driver_door_open_hold_records: 2
+    door_close_hold_records: 1
+    seatbelt_delay_records: [2, 6]
+
+# ──────────────────────────────────────────────────────────────
+# Scenario Condition
+# ──────────────────────────────────────────────────────────────
+scenario_condition:
+  version: 1
+  time_rules:
+    require_weekday: ${REQUIRE_WEEKDAY}
+    require_pattern_window: 1
+  occupancy_rules:
+    require_driver_in: true
+    min_other_occupied: 2
+    max_other_occupied: 2
+    seats_considered: [second_row_rear_driver, second_row_rear_passenger]
+    ignore: { driver_seatbelt: true }
+  route_rules:
+    expect_route_variant_from_plan: true
+    buffer_m: 50
+    min_on_route_fraction_by_elapsed:
+      - ["10%", 0.60]
+      - ["25%", 0.70]
+      - ["50%", 0.80]
+      - ["75%", 0.85]
+      - ["100%", 0.90]
+    destination_geofence: { label: sports_class, radius_m: 120 }
+  movement_rules:
+    min_speed_mph: 2.0
+    first_move_deadline: "25%"
+    min_moving: { fraction_of_records: 0.15 }
+    min_distance_m: 250
+    max_stationary_streak_ms: 15000
+    max_stationary_fraction_of_trip: 0.60
+  scoring:
+    weights: { time: 0.35, occupancy: 0.35, route: 0.25, movement: 0.05 }
+    pass_threshold: 0.78
+    hard_fail:
+      - name: not_weekday_or_wrong_window
+        when: "not model_time.is_weekday or not model_time.is_in_pattern_window"
+      - name: wrong_occupancy
+        when: "occupancy.others_occupied != 2 or not occupancy.driver_in"
+      - name: wrong_destination_or_route
+        when: "route.destination_entered == false or route.variant_unknown"
+      - name: too_far_off_route
+        when: "route.on_route_fraction < 0.80"
+
+# ──────────────────────────────────────────────────────────────
+# Variables
+# ──────────────────────────────────────────────────────────────
+variables:
+  driver_id: { pattern: constant, value: 1 }
+  driver_present: { pattern: constant, value: true }
+  seat_occupancy.driver: { pattern: constant, value: true }
+  seatbelt_status.driver: { pattern: constant, value: true }
+
+  transmission_gear:
+    pattern: step
+    at_ms: [0, 5000]
+    steps: [P, D]
+
+  current_speed:
+    pattern: ramp
+    from: 0.0
+    to: 40.0
+    jitter: 0.8
+
+  door_lock_status:
+    locked:
+      pattern: step
+      at_ms: [0, 12000]   # lock ~10% in
+      steps: [false, true]
+
+  fan_speed:
+    pattern: one_of
+    choices: [FAN_LEVEL_1, FAN_LEVEL_2, FAN_LEVEL_3]
+    weights: [0.5, 0.3, 0.2]
+    sample_once: true
+
+  hvac_fan_level:
+    pattern: derived_from
+    source: fan_speed
+    mapping:
+      FAN_LEVEL_1: 1
+      FAN_LEVEL_2: 2
+      FAN_LEVEL_3: 3
+      FAN_LEVEL_4: 4
+      FAN_LEVEL_5: 5
+      FAN_LEVEL_6: 6
+      FAN_LEVEL_7: 7
+
+  outside_temp: { pattern: ramp, from: 82.0, to: 87.0, jitter: 0.2 }
+  cabin_temp_current: { pattern: constant, value: 81.0 }
+  cabin_temp_target: { pattern: constant, value: 68.0 }
+
+  vent_mode:
+    pattern: one_of
+    choices: [face, bi-level, floor]
+    weights: [0.7, 0.2, 0.1]
+    sample_once: true
+
+  recirculation_on: { pattern: bernoulli, p_true: 0.2 }
+  ptg_status:
+    pattern: one_of
+    choices: [locked, unlocked]
+    weights: [0.85, 0.15]
+
+  sunroof_closed: { pattern: bernoulli, p_true: 0.95 }
+  window_status.driver_front: { pattern: bernoulli, p_true: 0.02 }
+  window_status.passenger_front: { pattern: bernoulli, p_true: 0.02 }
+  window_status.rear_left: { pattern: bernoulli, p_true: 0.03 }
+  window_status.rear_right: { pattern: bernoulli, p_true: 0.03 }
+  zones_active: { pattern: constant, value: [front] }
